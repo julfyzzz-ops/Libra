@@ -6,7 +6,7 @@ import { BookCover } from '../ui/BookCover';
 import { useI18n } from '../../contexts/I18nContext';
 import { fetchBookCover } from '../../services/storageService';
 import { useUI } from '../../contexts/UIContext';
-import { normalizeIsbn } from '../../utils';
+import { decodeHtmlEntities, normalizeIsbn } from '../../utils';
 import { cleanAuthorString, parserInstance } from '../../services/MBooksParser';
 import {
   decodeBarcodeFromFile,
@@ -71,12 +71,12 @@ export const AddWishlistV2: React.FC<AddWishlistV2Props> = ({ onAdd, onCancel })
       }
 
       // Success! Populate the form with parsed values
-      setTitle(parsedBook.title || title);
+      setTitle(decodeHtmlEntities(parsedBook.title) || title);
       setAuthor(cleanAuthorString(parsedBook.author || parsedBook.authorSeries || author || '-'));
-      setPublisher(parsedBook.publisher || publisher || '');
+      setPublisher(decodeHtmlEntities(parsedBook.publisher) || publisher || '');
       setPagesTotal(parsedBook.pages || pagesTotal || 0);
-      setSeries(parsedBook.authorSeries || series || '');
-      setSeriesPart(parsedBook.orderInSeries || seriesPart || '');
+      setSeries(decodeHtmlEntities(parsedBook.authorSeries) || series || '');
+      setSeriesPart(decodeHtmlEntities(parsedBook.orderInSeries) || seriesPart || '');
       setCoverUrl(parsedBook.coverImage || coverUrl || '');
       setIsbn(parsedBook.isbn || cleanIsbn);
       setTimestamp(new Date().toISOString());

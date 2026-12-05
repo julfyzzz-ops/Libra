@@ -1,4 +1,5 @@
 import type { ParsedBook } from './MBooksParser';
+import { decodeHtmlEntities } from '../utils';
 
 export interface GoodreadsPreview {
   title?: string;
@@ -260,7 +261,11 @@ export class GoodreadsParser {
       }
     }
 
-    if (!result.title) result.title = 'Невідома назва';
+    result.title = decodeHtmlEntities(result.title) || 'Невідома назва';
+    result.author = decodeHtmlEntities(result.author);
+    result.publisher = decodeHtmlEntities(result.publisher);
+    result.authorSeries = decodeHtmlEntities(result.authorSeries);
+    result.orderInSeries = decodeHtmlEntities(result.orderInSeries);
 
     return result;
   }

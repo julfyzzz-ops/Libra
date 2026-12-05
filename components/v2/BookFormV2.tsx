@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Barcode, Camera, Image as ImageIcon, Keyboard, Loader2, Save, Wand2, Plus, Trash2, Upload } from 'lucide-react';
 import { Book, BookFormat, BookStatus } from '../../types';
-import { FORMAT_LABELS, getSeasonColorClass, normalizeSeason, SEASON_OPTIONS, normalizeDateToYMD, normalizeIsbn } from '../../utils';
+import { decodeHtmlEntities, FORMAT_LABELS, getSeasonColorClass, normalizeSeason, SEASON_OPTIONS, normalizeDateToYMD, normalizeIsbn } from '../../utils';
 import { BookCover } from '../ui/BookCover';
 import { useI18n } from '../../contexts/I18nContext';
 import { MessageKey } from '../../i18n/messages';
@@ -343,12 +343,12 @@ export const BookFormV2: React.FC<BookFormV2Props> = ({
       // Success! Populate the form with parsed values
       setForm((prev) => ({
         ...prev,
-        title: parsedBook.title || prev.title,
+        title: decodeHtmlEntities(parsedBook.title) || prev.title,
         author: cleanAuthorString(parsedBook.author || parsedBook.authorSeries || prev.author || '-'),
-        publisher: parsedBook.publisher || prev.publisher || '',
+        publisher: decodeHtmlEntities(parsedBook.publisher) || prev.publisher || '',
         pagesTotal: parsedBook.pages || prev.pagesTotal || 0,
-        series: parsedBook.authorSeries || prev.series || '',
-        seriesPart: parsedBook.orderInSeries || prev.seriesPart || '',
+        series: decodeHtmlEntities(parsedBook.authorSeries) || prev.series || '',
+        seriesPart: decodeHtmlEntities(parsedBook.orderInSeries) || prev.seriesPart || '',
         coverUrl: parsedBook.coverImage || prev.coverUrl || '',
         isbn: parsedBook.isbn || cleanIsbn,
         timestamp: new Date().toISOString()

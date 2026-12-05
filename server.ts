@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
+import { decodeHtmlEntities } from './utils';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -77,7 +78,8 @@ async function fetchGoodreads(url: string, timeoutMs = 8000): Promise<{ status: 
 const cleanAuthorString = (authorStr: string): string => {
   if (!authorStr) return 'Невідомий автор';
   
-  const names = authorStr
+  const decodedAuthor = decodeHtmlEntities(authorStr);
+  const names = decodedAuthor
     .split(/[,;\/&|]/)
     .map(s => s.trim())
     .filter(Boolean);
@@ -97,7 +99,7 @@ const cleanAuthorString = (authorStr: string): string => {
     );
   });
 
-  const candidates = filtered.length > 0 ? filtered : [authorStr.trim()];
+  const candidates = filtered.length > 0 ? filtered : [decodedAuthor.trim()];
   const uniqueNames: string[] = [];
 
   for (let name of candidates) {
@@ -134,6 +136,15 @@ const cleanAuthorString = (authorStr: string): string => {
 
   return uniqueNames.length > 0 ? uniqueNames.join(', ') : 'Невідомий автор';
 };
+
+const sanitizeServerBook = (data: any) => ({
+  ...data,
+  title: decodeHtmlEntities(data.title || '') || 'Невідома назва',
+  author: data.author ? cleanAuthorString(data.author) : data.author,
+  publisher: data.publisher ? decodeHtmlEntities(data.publisher) : data.publisher,
+  authorSeries: data.authorSeries ? decodeHtmlEntities(data.authorSeries) : data.authorSeries,
+  orderInSeries: data.orderInSeries ? decodeHtmlEntities(data.orderInSeries) : data.orderInSeries,
+});
 
 const normalizeIsbn = (input?: string | null): string => {
   if (!input) return '';
@@ -266,7 +277,7 @@ app.get('/api/lookup-isbn', async (req, res) => {
       }
 
       if (result.title && result.title !== 'Невідома назва') {
-        return res.json({ success: true, source: 'mbooks', data: result });
+        return res.json({ success: true, source: 'mbooks', data: sanitizeServerBook(result) });
       }
     }
   } catch (e: any) {
@@ -438,7 +449,7 @@ app.get('/api/lookup-isbn', async (req, res) => {
       }
 
       if (grResult.title && grResult.title !== 'Невідома назва') {
-        return res.json({ success: true, source: 'goodreads', data: grResult });
+        return res.json({ success: true, source: 'goodreads', data: sanitizeServerBook(grResult) });
       }
     }
   } catch {
@@ -468,11 +479,11 @@ app.get('/api/lookup-isbn', async (req, res) => {
         success: true,
         source: 'openlibrary',
         data: {
-          title: info.title || 'Невідома назва',
+          title: decodeHtmlEntities(info.title || '') || 'Невідома назва',
           author: cleanAuthorString(info.authors ? info.authors.map((a: any) => a.name).join(', ') : 'Невідомий автор'),
           coverImage: cover,
           pages: info.number_of_pages || undefined,
-          publisher: info.publishers ? info.publishers.map((p: any) => p.name).join(', ') : 'Open Library',
+          publisher: decodeHtmlEntities(info.publishers ? info.publishers.map((p: any) => p.name).join(', ') : 'Open Library'),
           isbn: cleanIsbn,
           bookUrl: info.url || `https://openlibrary.org/isbn/${cleanIsbn}`,
           authorSeries: '',
@@ -501,11 +512,11 @@ app.get('/api/lookup-isbn', async (req, res) => {
         success: true,
         source: 'openlibrary-search',
         data: {
-          title: doc.title || 'Невідома назва',
+          title: decodeHtmlEntities(doc.title || '') || 'Невідома назва',
           author: cleanAuthorString(doc.author_name ? doc.author_name.join(', ') : 'Невідомий автор'),
           coverImage: cover,
           pages: doc.number_of_pages_median || undefined,
-          publisher: doc.publisher ? (Array.isArray(doc.publisher) ? doc.publisher[0] : doc.publisher) : 'Open Library',
+          publisher: decodeHtmlEntities(doc.publisher ? (Array.isArray(doc.publisher) ? doc.publisher[0] : doc.publisher) : 'Open Library'),
           isbn: cleanIsbn,
           bookUrl: `https://openlibrary.org/isbn/${cleanIsbn}`,
           authorSeries: '',
@@ -535,11 +546,11 @@ app.get('/api/lookup-isbn', async (req, res) => {
         success: true,
         source: 'googlebooks',
         data: {
-          title: volumeInfo.title || 'Невідома назва',
+          title: decodeHtmlEntities(volumeInfo.title || '') || 'Невідома назва',
           author: cleanAuthorString(volumeInfo.authors ? volumeInfo.authors.join(', ') : 'Невідомий автор'),
           coverImage: cover,
           pages: volumeInfo.pageCount || undefined,
-          publisher: volumeInfo.publisher || 'Google Books',
+          publisher: decodeHtmlEntities(volumeInfo.publisher || 'Google Books'),
           isbn: cleanIsbn,
           bookUrl: volumeInfo.infoLink || `https://books.google.com/books?vid=ISBN${cleanIsbn}`,
           authorSeries: '',

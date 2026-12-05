@@ -107,6 +107,208 @@ export const normalizeDateToYMD = (dateInput?: string | null): string => {
 };
 
 /**
+ * Named HTML entities lookup table.
+ */
+const HTML_NAMED_ENTITIES: Record<string, string> = {
+  quot: '"',
+  QUOT: '"',
+  apos: "'",
+  amp: '&',
+  AMP: '&',
+  lt: '<',
+  LT: '<',
+  gt: '>',
+  GT: '>',
+  nbsp: ' ',
+  lsquo: '‘',
+  rsquo: '’',
+  sbquo: '‚',
+  ldquo: '“',
+  rdquo: '”',
+  bdquo: '„',
+  laquo: '«',
+  raquo: '»',
+  lsaquo: '‹',
+  rsaquo: '›',
+  ndash: '–',
+  mdash: '—',
+  minus: '−',
+  hellip: '…',
+  prime: '′',
+  Prime: '″',
+  bull: '•',
+  middot: '·',
+  copy: '©',
+  COPY: '©',
+  reg: '®',
+  REG: '®',
+  trade: '™',
+  deg: '°',
+  times: '×',
+  divide: '÷',
+  plusmn: '±',
+  sect: '§',
+  para: '¶',
+  numero: '№',
+  shy: '',
+  aacute: 'á',
+  Aacute: 'Á',
+  agrave: 'à',
+  Agrave: 'À',
+  acirc: 'â',
+  Acirc: 'Â',
+  auml: 'ä',
+  Auml: 'Ä',
+  atilde: 'ã',
+  Atilde: 'Ã',
+  aring: 'å',
+  Aring: 'Å',
+  aelig: 'æ',
+  AElig: 'Æ',
+  ccedil: 'ç',
+  Ccedil: 'Ç',
+  eacute: 'é',
+  Eacute: 'É',
+  egrave: 'è',
+  Egrave: 'È',
+  ecirc: 'ê',
+  Ecirc: 'Ê',
+  euml: 'ë',
+  Euml: 'Ë',
+  iacute: 'í',
+  Iacute: 'Í',
+  igrave: 'ì',
+  Igrave: 'Ì',
+  icirc: 'î',
+  Icirc: 'Î',
+  iuml: 'ï',
+  Iuml: 'Ï',
+  ntilde: 'ñ',
+  Ntilde: 'Ñ',
+  oacute: 'ó',
+  Oacute: 'Ó',
+  ograve: 'ò',
+  Ograve: 'Ò',
+  ocirc: 'ô',
+  Ocirc: 'Ô',
+  ouml: 'ö',
+  Ouml: 'Ö',
+  otilde: 'õ',
+  Otilde: 'Õ',
+  oslash: 'ø',
+  Oslash: 'Ø',
+  uacute: 'ú',
+  Uacute: 'Ú',
+  ugrave: 'ù',
+  Ugrave: 'Ù',
+  ucirc: 'û',
+  Ucirc: 'Û',
+  uuml: 'ü',
+  Uuml: 'Ü',
+  yacute: 'ý',
+  Yacute: 'Ý',
+  yuml: 'ÿ',
+  szlig: 'ß',
+};
+
+const CP1252_CHAR_MAP: Record<number, string> = {
+  0x80: '€',
+  0x82: '‚',
+  0x83: 'ƒ',
+  0x84: '„',
+  0x85: '…',
+  0x86: '†',
+  0x87: '‡',
+  0x88: 'ˆ',
+  0x89: '‰',
+  0x8a: 'Š',
+  0x8b: '‹',
+  0x8c: 'Œ',
+  0x8e: 'Ž',
+  0x91: '‘',
+  0x92: '’',
+  0x93: '“',
+  0x94: '”',
+  0x95: '•',
+  0x96: '–',
+  0x97: '—',
+  0x98: '˜',
+  0x99: '™',
+  0x9a: 'š',
+  0x9b: '›',
+  0x9c: 'œ',
+  0x9e: 'ž',
+  0x9f: 'Ÿ',
+};
+
+const decodeCodePoint = (code: number, fallback: string): string => {
+  if (code in CP1252_CHAR_MAP) return CP1252_CHAR_MAP[code];
+  if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+    return fallback;
+  }
+  try {
+    return String.fromCodePoint(code);
+  } catch {
+    return fallback;
+  }
+};
+
+let htmlDecoderTextarea: HTMLTextAreaElement | null = null;
+
+const decodeEntitiesOnce = (input: string): string => {
+  let out = input.replace(/&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|([a-zA-Z][a-zA-Z0-9]+));/g, (full, hex, dec, named) => {
+    if (hex !== undefined) {
+      return decodeCodePoint(parseInt(hex, 16), full);
+    }
+    if (dec !== undefined) {
+      return decodeCodePoint(parseInt(dec, 10), full);
+    }
+    if (named !== undefined && Object.prototype.hasOwnProperty.call(HTML_NAMED_ENTITIES, named)) {
+      return HTML_NAMED_ENTITIES[named];
+    }
+    return full;
+  });
+
+  if (typeof document !== 'undefined' && /&[a-zA-Z][a-zA-Z0-9]+;/.test(out)) {
+    if (!htmlDecoderTextarea) {
+      htmlDecoderTextarea = document.createElement('textarea');
+    }
+    htmlDecoderTextarea.innerHTML = out;
+    out = htmlDecoderTextarea.value;
+  }
+
+  return out;
+};
+
+/**
+ * Decodes named, decimal (&#39;), hexadecimal (&#x27;), and double-encoded HTML entities.
+ */
+export const decodeHtmlEntities = (str?: string | null): string => {
+  if (!str) return '';
+  let result = String(str)
+    .replace(/\\u0027/gi, "'")
+    .replace(/\\u0022/gi, '"')
+    .replace(/\\u0026/gi, '&')
+    .replace(/\\u003[cC]/g, '<')
+    .replace(/\\u003[eE]/g, '>')
+    .replace(/\\u2018/gi, '‘')
+    .replace(/\\u2019/gi, '’')
+    .replace(/\\u201[cC]/g, '“')
+    .replace(/\\u201[dD]/g, '”')
+    .replace(/\\u2013/gi, '–')
+    .replace(/\\u2014/gi, '—');
+
+  // Decode up to 3 passes to resolve double-encoded entities (e.g. &amp;#x27; -> &#x27; -> ')
+  for (let pass = 0; pass < 3; pass++) {
+    const next = decodeEntitiesOnce(result);
+    if (next === result) break;
+    result = next;
+  }
+
+  return result.replace(/\u00a0/g, ' ').trim();
+};
+
+/**
  * Robustly normalizes ISBN/EAN strings: removes 'ISBN', 'EAN', dashes, spaces, and punctuation.
  */
 export const normalizeIsbn = (input?: string | null): string => {

@@ -1,5 +1,6 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
-import { normalizeIsbn } from '../utils';
+import { decodeHtmlEntities, normalizeIsbn } from '../utils';
+export { decodeHtmlEntities };
 import { GoodreadsParser } from './GoodreadsParser';
 import { loadSettings, DEFAULT_CORS_PROXY_URL } from './storageService';
 
@@ -31,19 +32,14 @@ export interface ParsedBook {
   bookUrl: string;
 }
 
-export const decodeHtmlEntities = (str?: string): string => {
-  if (!str) return '';
-  return str
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(dec))
-    .trim();
-};
+const sanitizeParsedBook = (book: ParsedBook): ParsedBook => ({
+  ...book,
+  title: decodeHtmlEntities(book.title || '') || 'Невідома назва',
+  author: book.author ? cleanAuthorString(book.author) : book.author,
+  publisher: book.publisher ? decodeHtmlEntities(book.publisher) : '',
+  authorSeries: book.authorSeries ? decodeHtmlEntities(book.authorSeries) : '',
+  orderInSeries: book.orderInSeries ? decodeHtmlEntities(book.orderInSeries) : '',
+});
 
 export const cleanAuthorString = (authorStr?: string): string => {
   if (!authorStr) return 'Невідомий автор';
@@ -580,8 +576,11 @@ export class MBooksParser {
 
         if (res.ok) {
           const json = await res.json();
-          if (json.success && json.data && json.data.title && json.data.title !== 'Невідома назва') {
-            return json.data;
+          if (json.success && json.data) {
+            const sanitized = sanitizeParsedBook(json.data);
+            if (sanitized.title && sanitized.title !== 'Невідома назва') {
+              return sanitized;
+            }
           }
         }
       } catch (e) {
@@ -601,8 +600,11 @@ export class MBooksParser {
         if (href) {
           if (onStep) onStep(2, 'Отримання та аналіз детальної інформації про книгу...');
           const book = await this.getBookDetails(href);
-          if (book && book.title && book.title !== 'Невідома назва') {
-            return book;
+          if (book) {
+            const sanitized = sanitizeParsedBook(book);
+            if (sanitized.title && sanitized.title !== 'Невідома назва') {
+              return sanitized;
+            }
           }
         }
       } catch (e) {
@@ -619,8 +621,11 @@ export class MBooksParser {
         if (href) {
           if (onStep) onStep(2, 'Отримання та аналіз детальної інформації про книгу...');
           const book = await this.getBookDetails(href);
-          if (book && book.title && book.title !== 'Невідома назва') {
-            return book;
+          if (book) {
+            const sanitized = sanitizeParsedBook(book);
+            if (sanitized.title && sanitized.title !== 'Невідома назва') {
+              return sanitized;
+            }
           }
         }
       } catch (e) {
@@ -631,8 +636,11 @@ export class MBooksParser {
       try {
         if (onStep) onStep(2, 'Пошук книги в каталозі Goodreads...');
         const goodreadsBook = await this.searchGoodreads(cleanIsbn);
-        if (goodreadsBook && goodreadsBook.title && goodreadsBook.title !== 'Невідома назва') {
-          return goodreadsBook;
+        if (goodreadsBook) {
+          const sanitized = sanitizeParsedBook(goodreadsBook);
+          if (sanitized.title && sanitized.title !== 'Невідома назва') {
+            return sanitized;
+          }
         }
       } catch (e) {
         console.warn('Goodreads fallback search failed:', e);
@@ -650,8 +658,11 @@ export class MBooksParser {
       ]);
 
       for (const result of results) {
-        if (result.status === 'fulfilled' && result.value && result.value.title && result.value.title !== 'Невідома назва') {
-          return result.value;
+        if (result.status === 'fulfilled' && result.value) {
+          const sanitized = sanitizeParsedBook(result.value);
+          if (sanitized.title && sanitized.title !== 'Невідома назва') {
+            return sanitized;
+          }
         }
       }
     } catch (e) {
