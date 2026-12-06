@@ -234,34 +234,34 @@ export const History: React.FC = () => {
     return total;
   }, [books]);
 
-  const monthlyBooksRead = useMemo(() => {
-    const now = new Date();
-    const prefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const countCompletionsByPrefix = (prefix: string): number => {
     let count = 0;
     books.forEach(b => {
       const dates = b.completedDates && b.completedDates.length > 0 ? b.completedDates : (b.completedAt ? [b.completedAt] : []);
-      const isCompletedThisMonth = dates.some(d => {
+      const seenYmd = new Set<string>();
+      dates.forEach(d => {
         const ymd = normalizeDateToYMD(d);
-        return ymd ? ymd.startsWith(prefix) : false;
+        if (ymd && !seenYmd.has(ymd)) {
+          seenYmd.add(ymd);
+          if (ymd.startsWith(prefix)) {
+            count++;
+          }
+        }
       });
-      if (isCompletedThisMonth) count++;
     });
     return count;
+  };
+
+  const monthlyBooksRead = useMemo(() => {
+    const now = new Date();
+    const prefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    return countCompletionsByPrefix(prefix);
   }, [books]);
 
   const yearlyBooksRead = useMemo(() => {
     const now = new Date();
     const prefix = `${now.getFullYear()}-`;
-    let count = 0;
-    books.forEach(b => {
-      const dates = b.completedDates && b.completedDates.length > 0 ? b.completedDates : (b.completedAt ? [b.completedAt] : []);
-      const isCompletedThisYear = dates.some(d => {
-        const ymd = normalizeDateToYMD(d);
-        return ymd ? ymd.startsWith(prefix) : false;
-      });
-      if (isCompletedThisYear) count++;
-    });
-    return count;
+    return countCompletionsByPrefix(prefix);
   }, [books]);
 
   const [startDate, setStartDate] = useState(() => {
