@@ -182,6 +182,10 @@ const en = {
   'calendar.fri': 'Fri',
   'calendar.sat': 'Sat',
   'calendar.sun': 'Sun',
+  'calendar.share': 'Share',
+  'calendar.sharing': 'Creating...',
+  'calendar.shareSaved': 'Screenshot saved',
+  'calendar.shareError': 'Failed to create screenshot',
 
   'stats.title': 'My Shelf',
   'stats.subtitle': 'Paper library statistics',
@@ -489,6 +493,10 @@ const uk: Record<keyof typeof en, string> = {
   'calendar.fri': 'Пт',
   'calendar.sat': 'Сб',
   'calendar.sun': 'Нд',
+  'calendar.share': 'Поділитися',
+  'calendar.sharing': 'Створення...',
+  'calendar.shareSaved': 'Скріншот збережено',
+  'calendar.shareError': 'Не вдалося створити скріншот',
 
   'stats.title': 'Моя полиця',
   'stats.subtitle': 'Дані про ваші паперові книги',

@@ -1,7 +1,8 @@
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Book } from '../types';
-import { ChevronLeft, ChevronRight, BookOpen, Calendar as CalendarIcon, Grid, Clock, FileText, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, BookOpen, Calendar as CalendarIcon, Grid, Clock, FileText, Loader2, Share2 } from 'lucide-react';
+import { toBlob } from 'html-to-image';
 import { BookDetailsV2 } from './v2/BookDetailsV2';
 import { EditBookV2 } from './v2/EditBookV2';
 import { ReadingMode } from './ReadingMode';
@@ -24,6 +25,8 @@ export const Calendar: React.FC = () => {
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
   const [readingModeOpen, setReadingModeOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [isCapturing, setIsCapturing] = useState(false);
+  const calendarCaptureRef = useRef<HTMLDivElement>(null);
 
   const selectedBook = useMemo(() => {
     if (!selectedBookId) return null;
@@ -359,14 +362,89 @@ export const Calendar: React.FC = () => {
       );
   };
 
+  const displayedBooks = isCapturing ? activeStats.list : visibleStatsBooks;
+
+  const handleShareCalendar = async () => {
+    if (isCapturing || !calendarCaptureRef.current) return;
+    setIsCapturing(true);
+    try {
+      // Wait for React to render all books (bypassing infinite scroll) and layout to settle
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 120)));
+      });
+
+      const node = calendarCaptureRef.current;
+      const bg = getComputedStyle(document.body).backgroundColor || '#f8fafc';
+      const fallbackSvg = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="180"><rect width="100%" height="100%" fill="#f3f4f6"/></svg>');
+
+      const blob = await toBlob(node, {
+        pixelRatio: 2,
+        backgroundColor: bg,
+        cacheBust: false,
+        imagePlaceholder: fallbackSvg,
+        filter: (el) => !(el instanceof HTMLElement && el.dataset.captureIgnore === 'true'),
+      });
+
+      if (!blob) {
+        throw new Error('Failed to generate image');
+      }
+
+      const periodSlug = viewMode === 'month'
+        ? `${year}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`
+        : `${year}`;
+      const fileName = `libra-calendar-${periodSlug}.png`;
+      const file = new File([blob], fileName, { type: 'image/png' });
+
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: t('calendar.title'),
+          });
+        } catch (err: any) {
+          if (err?.name !== 'AbortError') {
+            throw err;
+          }
+        }
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast.show(t('calendar.shareSaved'), 'success');
+      }
+    } catch (err) {
+      console.error('Calendar share failed:', err);
+      toast.show(t('calendar.shareError'), 'error');
+    } finally {
+      setIsCapturing(false);
+    }
+  };
+
   return (
     <>
-      <div className="p-4 space-y-6 pb-24 text-gray-800 animate-in fade-in duration-500">
-        <header className="flex justify-between items-start">
+      <div
+        ref={calendarCaptureRef}
+        className={`p-4 space-y-6 ${isCapturing ? 'pb-6' : 'pb-24'} text-gray-800 animate-in fade-in duration-500`}
+      >
+        <header className="flex justify-between items-start gap-3">
           <div>
             <h1 className="text-3xl font-bold text-gray-800 tracking-tight">{t('calendar.title')}</h1>
             <p className="text-gray-500 text-sm mt-1">{t('calendar.subtitle')}</p>
           </div>
+          <button
+            type="button"
+            data-capture-ignore="true"
+            onClick={handleShareCalendar}
+            disabled={isCapturing}
+            aria-label={t('calendar.share')}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white border border-gray-100 shadow-sm text-xs font-bold text-indigo-600 hover:bg-indigo-50 active:scale-95 transition-all disabled:opacity-50 shrink-0 mt-1"
+          >
+            {isCapturing ? <Loader2 size={15} className="animate-spin" /> : <Share2 size={15} />}
+            <span>{isCapturing ? t('calendar.sharing') : t('calendar.share')}</span>
+          </button>
         </header>
 
         {/* Main Calendar Card */}
@@ -429,7 +507,7 @@ export const Calendar: React.FC = () => {
                  </div>
               ) : (
                  <div className="grid grid-cols-1 gap-3">
-                      {visibleStatsBooks.map(book => (
+                      {displayedBooks.map(book => (
                         <div 
                           key={book.id} 
                           onClick={() => setSelectedBookId(book.id)}
@@ -450,7 +528,7 @@ export const Calendar: React.FC = () => {
                         </div>
                       ))}
                       
-                      {hasMore && (
+                      {!isCapturing && hasMore && (
                           <div ref={observerTarget} className="flex justify-center py-4">
                               <Loader2 className="animate-spin text-indigo-300" size={20} />
                           </div>
